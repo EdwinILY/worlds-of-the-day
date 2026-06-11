@@ -55,6 +55,8 @@ export default function Home() {
   const [currentGuess, setCurrentGuess] = useState<string>("");
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
   const [revealSpanish, setRevealSpanish] = useState<boolean>(false);
+  const [clueType, setClueType] = useState<"sentence" | "definition" | null>(null);
+  const [showEndModal, setShowEndModal] = useState<boolean>(false);
   const [usedWords, setUsedWords] = useState<string[]>([]);
   
   // UX settings
@@ -266,6 +268,7 @@ export default function Home() {
     // Check Win Condition
     if (uppercaseGuess === targetVerb.word) {
       setGameStatus("won");
+      setShowEndModal(true);
       playSound("win");
       // Trigger confetti explosion
       confetti({
@@ -282,6 +285,7 @@ export default function Home() {
     // Check Loss Condition
     if (newGuesses.length === 6) {
       setGameStatus("lost");
+      setShowEndModal(true);
       playSound("lose");
       return;
     }
@@ -360,6 +364,8 @@ export default function Home() {
     setCurrentGuess("");
     setGameStatus("playing");
     setRevealSpanish(false);
+    setClueType(null);
+    setShowEndModal(false);
     setErrorMsg(null);
   };
 
@@ -374,6 +380,8 @@ export default function Home() {
     setCurrentGuess("");
     setGameStatus("playing");
     setRevealSpanish(false);
+    setClueType(null);
+    setShowEndModal(false);
     setErrorMsg(null);
     if (teams.length > 0) setActiveTeamId(teams[0].id);
     setShowSettings(false);
@@ -451,285 +459,21 @@ export default function Home() {
   const letterStatuses = getLetterStatuses();
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-violet-600/30">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-violet-600/30 pt-4 lg:h-screen lg:max-h-screen lg:overflow-hidden">
       
       {/* BACKGROUND GLOW ACCENTS */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-600/10 rounded-full blur-3xl -z-10 pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl -z-10 pointer-events-none" />
 
-      {/* HEADER BAR */}
-      <header className="border-b border-slate-900 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-600/20">
-              <span className="text-xl font-black text-white tracking-tighter">W</span>
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-                WORD VERBS <span className="text-xs bg-violet-500/20 text-violet-400 px-2 py-0.5 rounded-full border border-violet-500/30">B1 English</span>
-              </h1>
-              <p className="text-xs text-slate-400 font-medium">Juego de Wordle de Verbos para Grupos</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Pronounce target verb button (for testing / demo or class use) */}
-            <button
-              onClick={() => speakText(targetVerb.word)}
-              title="Escuchar palabra actual (solamente para profesor)"
-              className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
-              </svg>
-            </button>
-
-            {/* Sound Mute Toggle */}
-            <button
-              onClick={() => setSoundEnabled(!soundEnabled)}
-              title={soundEnabled ? "Silenciar sonidos" : "Activar sonidos"}
-              className={`p-2.5 rounded-xl border transition-colors ${
-                soundEnabled
-                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
-                  : "bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20"
-              }`}
-            >
-              {soundEnabled ? (
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
-                </svg>
-              ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5" />
-                </svg>
-              )}
-            </button>
-
-            {/* Quick Reset */}
-            <button
-              onClick={handleFullReset}
-              title="Reiniciar todo el juego y puntajes"
-              className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-            </button>
-
-            {/* Config Toggle */}
-            <button
-              onClick={() => setShowSettings(!showSettings)}
-              className={`p-2.5 rounded-xl border transition-colors ${
-                showSettings 
-                  ? "bg-violet-600 text-white border-violet-500" 
-                  : "bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
-              }`}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.43l-1.003.828c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.43l1.004-.827c.292-.24.437-.613.43-.991a6.936 6.936 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.645-.869L9.594 3.94Z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* SETTINGS PANEL (COLLAPSED BY DEFAULT) */}
-      {showSettings && (
-        <div className="bg-slate-900 border-b border-slate-800 px-6 py-6 animate-fadeIn">
-          <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div>
-              <h3 className="text-sm font-bold text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
-                </svg>
-                Reglas del Juego
-              </h3>
-              
-              <div className="flex flex-col gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
-                <label className="flex items-center justify-between cursor-pointer select-none">
-                  <div>
-                    <span className="font-semibold text-sm">Validar Diccionario</span>
-                    <p className="text-xs text-slate-400">Solo permitir palabras en inglés válidas</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={validateDictionary}
-                    onChange={(e) => setValidateDictionary(e.target.checked)}
-                    className="w-4 h-4 accent-violet-500 rounded bg-slate-800 border-slate-700"
-                  />
-                </label>
-
-                <div className="h-px bg-slate-800 my-1" />
-
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="font-semibold text-sm">Selector Manual de Verbos</span>
-                    <p className="text-xs text-slate-400">Permite al profesor escoger el verbo de la ronda</p>
-                  </div>
-                  <button
-                    onClick={() => setShowVerbSelector(!showVerbSelector)}
-                    className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors"
-                  >
-                    {showVerbSelector ? "Ocultar lista" : "Mostrar lista"}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-bold text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                </svg>
-                Opciones del Sistema
-              </h3>
-
-              <div className="flex flex-col gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="font-semibold text-sm text-red-400">Limpiar Todo</span>
-                    <p className="text-xs text-slate-400">Restablece todos los datos de juego y marcadores</p>
-                  </div>
-                  <button
-                    onClick={handleFullReset}
-                    className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 border border-red-500/20 hover:bg-red-500/20 hover:text-white transition-all"
-                  >
-                    Reiniciar Puntajes
-                  </button>
-                </div>
-                
-                <div className="h-px bg-slate-800 my-1" />
-
-                <div className="text-xs text-slate-400">
-                  <span className="font-bold text-slate-300">Tip de Aula:</span> Proyecta esta pantalla en el pizarrón. Asigna un estudiante o representante por equipo para digitar los intentos, o escribe con el teclado del computador.
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* VERB SELECTOR EXPANDED CONTAINER */}
-          {showVerbSelector && (
-            <div className="max-w-4xl mx-auto mt-6 bg-slate-950 p-4 rounded-xl border border-slate-800">
-              <h4 className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-3">
-                Selecciona el verbo de la ronda ({VERBS_B1.length} disponibles)
-              </h4>
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2 max-h-48 overflow-y-auto pr-2">
-                {VERBS_B1.map((v) => (
-                  <button
-                    key={v.word}
-                    onClick={() => {
-                      startNextRound(v);
-                      setShowVerbSelector(false);
-                      setShowSettings(false);
-                    }}
-                    className={`text-xs py-1.5 px-2 rounded-lg border text-center font-bold tracking-wider hover:scale-105 transition-all ${
-                      targetVerb.word === v.word
-                        ? "bg-violet-600 border-violet-500 text-white font-extrabold"
-                        : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
-                    }`}
-                  >
-                    {v.word}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* CLUE / PISTA BANNER (TOP) */}
-      <section className="bg-slate-950 pt-6 px-4 md:px-6">
-        <div className="max-w-4xl mx-auto">
-          <div className="bg-gradient-to-r from-violet-950/30 via-slate-900/40 to-indigo-950/30 border border-violet-500/20 rounded-2xl p-5 md:p-6 shadow-xl relative overflow-hidden backdrop-blur-sm">
-            {/* GLOW DECORATOR */}
-            <div className="absolute -right-10 -top-10 w-24 h-24 bg-violet-500/20 rounded-full blur-xl pointer-events-none" />
-
-            <div className="flex flex-col gap-4">
-              {/* Category indicator & Spanish clue trigger */}
-              <div className="flex items-center justify-between border-b border-slate-900 pb-3">
-                <span className="text-xs font-bold text-violet-400 tracking-wider uppercase flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse"></span>
-                  Pista de Vocabulario (Verb B1)
-                </span>
-                
-                <button
-                  onClick={() => setRevealSpanish(!revealSpanish)}
-                  className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all ${
-                    revealSpanish
-                      ? "bg-violet-500/20 border-violet-400/40 text-violet-300"
-                      : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {revealSpanish ? "Ocultar Español 👁️" : "Ver en Español 👁️"}
-                </button>
-              </div>
-
-              {/* CLUE PHRASE (SENTENCE WITH A BLANK) */}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-slate-400">Completa la frase:</span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="text-lg md:text-xl font-medium text-slate-100 tracking-wide leading-relaxed italic">
-                    &ldquo;{targetVerb.sentence}&rdquo;
-                  </p>
-                  
-                  {/* Pronounce sentence button */}
-                  <button
-                    onClick={() => speakText(targetVerb.sentence)}
-                    title="Escuchar frase en inglés"
-                    className="p-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              {/* DEFINITION (ENGLISH) */}
-              <div className="flex flex-col gap-1.5 mt-2 bg-slate-950/40 p-3 rounded-xl border border-slate-900/60">
-                <span className="text-xs font-semibold text-violet-400">Definición en inglés:</span>
-                <p className="text-sm md:text-base text-slate-300">
-                  {targetVerb.definition}
-                </p>
-              </div>
-
-              {/* SPANISH TRANSLATION (IF TOGGLED) */}
-              {revealSpanish && (
-                <div className="animate-shake flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm px-4 py-3 rounded-xl mt-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 flex-shrink-0 text-emerald-400">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.493 3.61 1.09-2.179a1.951 1.951 0 0 0-.083-1.857L5.5 5.5m0 0 2.222-2.222a1.95 1.95 0 0 1 2.828 0l1.09 1.09a1.95 1.95 0 0 1 0 2.828L9.25 9.75M5.5 5.5l5.097 5.097M18.5 18.5l-2.222 2.222a1.95 1.95 0 0 1-2.828 0l-1.09-1.09a1.95 1.95 0 0 1 0-2.828l2.368-2.368M18.5 18.5l-5.097-5.097M18.5 18.5v-3.75m0 3.75h-3.75" />
-                  </svg>
-                  <span>
-                    <strong>Traducción:</strong> {targetVerb.spanish}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* MAIN GAME LAYOUT */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 md:px-6 py-6 flex flex-col justify-between">
+      <main className="flex-1 w-full px-4 md:px-8 py-6 flex flex-col justify-between lg:py-4 lg:overflow-hidden">
         
-        {/* FEEDBACK ERROR MESSAGE */}
-        {errorMsg && (
-          <div className="max-w-md mx-auto mb-4 bg-red-950/70 border border-red-500/30 text-red-200 px-4 py-2.5 rounded-xl text-center text-xs font-semibold shadow-lg animate-fadeIn flex items-center justify-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-red-400">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
-            </svg>
-            {errorMsg}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:h-full lg:min-h-0">
           
           {/* ================================================================= */}
           {/* LEFT COLUMN: GROUPS / TURN LIST                                  */}
           {/* ================================================================= */}
-          <section className="lg:col-span-3 bg-slate-900/40 border border-slate-900 rounded-2xl p-4 flex flex-col justify-between backdrop-blur-sm">
+          <section className="lg:col-span-3 bg-slate-900/40 border border-slate-900 rounded-2xl p-4 flex flex-col justify-between backdrop-blur-sm lg:h-full lg:overflow-hidden">
             <div>
               <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
                 <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
@@ -748,7 +492,7 @@ export default function Home() {
               </div>
 
               {/* LIST OF TEAMS */}
-              <div className="flex flex-col gap-3 max-h-[350px] lg:max-h-none overflow-y-auto pr-1">
+              <div className="flex flex-col gap-3 max-h-[350px] lg:max-h-none lg:flex-1 lg:overflow-y-auto pr-1">
                 {teams.map((t) => {
                   const isActive = activeTeamId === t.id;
                   const color = TEAM_COLORS[t.colorIndex];
@@ -891,35 +635,152 @@ export default function Home() {
           </section>
 
           {/* ================================================================= */}
-          {/* CENTER COLUMN: TURNS & GAME MATRIX                                */}
+          {/* CENTER COLUMN: CLUE, TURNS & GAME MATRIX                          */}
           {/* ================================================================= */}
-          <section className="lg:col-span-6 flex flex-col items-center justify-center bg-slate-900/20 border border-slate-900 rounded-2xl p-4 md:p-6 backdrop-blur-sm relative min-h-[450px]">
+          <section className="lg:col-span-6 flex flex-col items-center justify-start gap-4 lg:gap-3 bg-slate-900/20 border border-slate-900 rounded-2xl p-4 md:p-6 lg:p-4 backdrop-blur-sm relative min-h-[450px] lg:min-h-0 lg:h-full lg:overflow-hidden w-full">
             
+            {/* FEEDBACK ERROR MESSAGE (FLOATING OVERLAY) */}
+            {errorMsg && (
+              <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 w-full max-w-sm bg-red-950/95 border border-red-500/40 text-red-200 px-4 py-2.5 rounded-xl text-center text-xs font-semibold shadow-2xl animate-fadeIn flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-red-400 flex-shrink-0">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+                </svg>
+                <span className="truncate">{errorMsg}</span>
+              </div>
+            )}
+            
+            {/* CLUE / PISTA BANNER */}
+            <div className="w-full bg-gradient-to-r from-violet-950/30 via-slate-900/40 to-indigo-950/30 border border-violet-500/20 rounded-2xl p-5 shadow-xl relative overflow-hidden backdrop-blur-sm">
+              {/* GLOW DECORATOR */}
+              <div className="absolute -right-10 -top-10 w-24 h-24 bg-violet-500/20 rounded-full blur-xl pointer-events-none" />
+
+              {clueType === null ? (
+                <div className="flex flex-col items-center justify-center py-4 text-center">
+                  <span className="text-xs font-bold text-violet-400 tracking-wider uppercase mb-2.5 flex items-center gap-1.5 justify-center">
+                    <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse"></span>
+                    Pista de Vocabulario (B1)
+                  </span>
+                  <h3 className="text-sm font-semibold text-slate-200 mb-4">Elige el tipo de pista para esta palabra:</h3>
+                  <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
+                    <button
+                      onClick={() => setClueType("sentence")}
+                      className="flex-1 py-3 px-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 hover:text-white hover:bg-slate-900 hover:border-violet-500/50 transition-all font-bold text-xs flex items-center justify-center gap-2 active:scale-95 cursor-pointer shadow-md"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.493 3.61 1.09-2.179a1.951 1.951 0 0 0-.083-1.857L5.5 5.5m0 0 2.222-2.222a1.95 1.95 0 0 1 2.828 0l1.09 1.09a1.95 1.95 0 0 1 0 2.828L9.25 9.75M5.5 5.5l5.097 5.097M18.5 18.5l-2.222 2.222a1.95 1.95 0 0 1-2.828 0l-1.09-1.09a1.95 1.95 0 0 1 0-2.828l2.368-2.368M18.5 18.5l-5.097-5.097M18.5 18.5v-3.75m0 3.75h-3.75" />
+                      </svg>
+                      ✍️ Oración de Ejemplo
+                    </button>
+                    <button
+                      onClick={() => setClueType("definition")}
+                      className="flex-1 py-3 px-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 hover:text-white hover:bg-slate-900 hover:border-violet-500/50 transition-all font-bold text-xs flex items-center justify-center gap-2 active:scale-95 cursor-pointer shadow-md"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+                      </svg>
+                      📖 Definición en Inglés
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-4 animate-fadeIn">
+                  {/* Category indicator & Spanish clue trigger */}
+                  <div className="flex items-center justify-between border-b border-slate-900 pb-3">
+                    <span className="text-xs font-bold text-violet-400 tracking-wider uppercase flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse"></span>
+                      Pista: {clueType === "sentence" ? "Oración de Ejemplo" : "Definición en Inglés"}
+                    </span>
+                    
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setClueType(clueType === "sentence" ? "definition" : "sentence")}
+                        className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-800 bg-slate-900/60 text-slate-450 hover:text-slate-200 transition-all cursor-pointer"
+                        title="Cambiar al otro tipo de pista"
+                      >
+                        🔄 Cambiar pista
+                      </button>
+                      <button
+                        onClick={() => setRevealSpanish(!revealSpanish)}
+                        className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
+                          revealSpanish
+                            ? "bg-violet-500/20 border-violet-400/40 text-violet-300"
+                            : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        {revealSpanish ? "Ocultar Español 👁️" : "Ver en Español 👁️"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {clueType === "sentence" ? (
+                    /* CLUE PHRASE (SENTENCE WITH A BLANK) */
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-medium text-slate-400">Completa la frase:</span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p className="text-lg md:text-xl font-medium text-slate-100 tracking-wide leading-relaxed italic">
+                          &ldquo;{targetVerb.sentence}&rdquo;
+                        </p>
+                        
+                        {/* Pronounce sentence button */}
+                        <button
+                          onClick={() => speakText(targetVerb.sentence)}
+                          title="Escuchar frase en inglés"
+                          className="p-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    /* DEFINITION (ENGLISH) */
+                    <div className="flex flex-col gap-1.5 bg-slate-950/40 p-3 rounded-xl border border-slate-900/60">
+                      <span className="text-xs font-semibold text-violet-400">Definición en inglés:</span>
+                      <p className="text-sm md:text-base text-slate-300">
+                        {targetVerb.definition}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* SPANISH TRANSLATION (IF TOGGLED) */}
+                  {revealSpanish && (
+                    <div className="animate-shake flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm px-4 py-3 rounded-xl mt-1">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 flex-shrink-0 text-emerald-400">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.493 3.61 1.09-2.179a1.951 1.951 0 0 0-.083-1.857L5.5 5.5m0 0 2.222-2.222a1.95 1.95 0 0 1 2.828 0l1.09 1.09a1.95 1.95 0 0 1 0 2.828L9.25 9.75M5.5 5.5l5.097 5.097M18.5 18.5l-2.222 2.222a1.95 1.95 0 0 1-2.828 0l-1.09-1.09a1.95 1.95 0 0 1 0-2.828l2.368-2.368M18.5 18.5l-5.097-5.097M18.5 18.5v-3.75m0 3.75h-3.75" />
+                      </svg>
+                      <span>
+                        <strong>Traducción:</strong> {targetVerb.spanish}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* TURN / STATUS BANNER */}
-            <div className="w-full max-w-sm mb-6 text-center">
+            <div className="w-full max-w-sm text-center">
               {gameStatus === "playing" ? (
                 <div className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl border ${activeColor.border} ${activeColor.bg} animate-pulse`}>
                   <div className={`w-2.5 h-2.5 rounded-full ${activeColor.badge.split(" ")[0]} animate-ping`} />
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Turno de:</span>
                   <span className={`text-sm font-black ${activeColor.text}`}>{activeTeam?.name}</span>
                 </div>
-              ) : gameStatus === "won" ? (
-                <div className="inline-flex flex-col items-center gap-2 px-6 py-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center animate-bounce">
-                  <span className="text-2xl">🎉 ¡EXCELENTE! 🎉</span>
-                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest mt-1">Palabra Descubierta</span>
-                  <p className="text-xs text-slate-400 max-w-xs mt-1">
-                    Correcto: <strong className="text-white tracking-widest text-sm">{targetVerb.word}</strong> ({targetVerb.spanish})
-                  </p>
-                </div>
               ) : (
-                <div className="inline-flex flex-col items-center gap-2 px-6 py-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-center">
-                  <span className="text-xl font-bold text-red-400">FIN DEL JUEGO 😢</span>
-                  <span className="text-xs text-slate-400">Se agotaron los 6 intentos. La palabra era:</span>
-                  <span className="text-base font-black tracking-widest text-white">{targetVerb.word}</span>
-                  <span className="text-xs text-slate-400 italic">({targetVerb.spanish})</span>
-                </div>
+                <button
+                  onClick={() => setShowEndModal(true)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl border cursor-pointer transition-all hover:scale-105 active:scale-95 ${
+                    gameStatus === "won"
+                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400 font-bold"
+                      : "bg-red-500/10 border-red-500/30 text-red-400 font-bold"
+                  }`}
+                >
+                  {gameStatus === "won" ? "🏆 ¡Resultados: Ganado!" : "💀 ¡Resultados: Fin del Juego!"}
+                  <span className="text-xs bg-slate-950 border border-slate-800 text-slate-400 px-2 py-0.5 rounded-lg ml-1 font-medium">Ver 👁️</span>
+                </button>
               )}
             </div>
+
 
             {/* WORDLE MATRIX */}
             <div className="flex flex-col gap-2 md:gap-3">
@@ -946,17 +807,13 @@ export default function Home() {
                 const isShaking = shakeRowIndex === rowIndex;
 
                 return (
-                  <div key={rowIndex} className="flex items-center gap-2 md:gap-3">
+                  <div key={rowIndex} className="flex items-center justify-center gap-2 md:gap-3">
                     
                     {/* LEFT BADGE: Indicates which team made this guess */}
                     <div className="w-16 md:w-20 flex-shrink-0 flex items-center justify-end text-right">
                       {isGuessedRow && rowTeam && rowTeamColor ? (
                         <span className={`text-[10px] md:text-xs font-bold px-2 py-1 rounded-lg truncate select-none border ${rowTeamColor.border} ${rowTeamColor.bg} ${rowTeamColor.text}`}>
                           {rowTeam.name}
-                        </span>
-                      ) : isCurrentRow && gameStatus === "playing" ? (
-                        <span className={`text-[9px] md:text-[10px] font-bold px-1.5 py-0.5 rounded-lg truncate border border-slate-800 text-slate-500 select-none animate-pulse`}>
-                          Escribiendo
                         </span>
                       ) : null}
                     </div>
@@ -966,6 +823,7 @@ export default function Home() {
                       {rowWord.split("").map((char, charIndex) => {
                         let tileClass = "border-slate-800/80 bg-slate-900/35 text-slate-300";
                         let isAnimated = false;
+                        const isActiveTile = isCurrentRow && gameStatus === "playing" && charIndex === currentGuess.length;
                         
                         // Decide CSS styles based on submission state
                         if (isGuessedRow) {
@@ -1015,6 +873,9 @@ export default function Home() {
                         } else if (isCurrentRow && char !== " ") {
                           // Typing state (unsubmitted)
                           tileClass = "border-slate-500 text-white bg-slate-900 scale-105 transition-transform duration-75 font-black ring-1 ring-violet-500/20";
+                        } else if (isActiveTile) {
+                          // Next tile to write in
+                          tileClass = "border-violet-500 text-white bg-slate-950/80 animate-tilePulse ring-2 ring-violet-500/30 scale-105";
                         }
 
                         return (
@@ -1023,7 +884,7 @@ export default function Home() {
                             style={{
                               animationDelay: isAnimated ? `${charIndex * 150}ms` : "0ms"
                             }}
-                            className={`w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 border-2 rounded-xl flex items-center justify-center text-xl md:text-2xl font-black uppercase select-none transition-all duration-300 ${tileClass} ${
+                            className={`w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 lg:w-15 lg:h-15 xl:w-18 xl:h-18 border-2 rounded-xl flex items-center justify-center text-xl md:text-2xl lg:text-2xl xl:text-3xl font-black uppercase select-none transition-all duration-300 ${tileClass} ${
                               isAnimated ? "animate-flip" : ""
                             }`}
                           >
@@ -1032,29 +893,20 @@ export default function Home() {
                         );
                       })}
                     </div>
+
+                    {/* RIGHT SPACER: To balance the left badge and keep the 5 boxes perfectly centered */}
+                    <div className="w-16 md:w-20 flex-shrink-0" />
                   </div>
                 );
               })}
             </div>
 
-            {/* ACTION BANNER (IF GAME OVER) */}
-            {gameStatus !== "playing" && (
-              <div className="mt-8 flex flex-col items-center gap-3 animate-fadeIn">
-                
-                {/* TTS Pronunciation of the solution */}
-                <button
-                  onClick={() => speakText(`The answer was ${targetVerb.word}. Definition: ${targetVerb.definition}`)}
-                  className="flex items-center gap-2 text-xs font-bold py-1.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white transition-all hover:scale-105"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-violet-400">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
-                  </svg>
-                  Escuchar Pronunciación 🗣️
-                </button>
-
+            {/* ACTION BANNER (IF GAME OVER AND MODAL CLOSED) */}
+            {gameStatus !== "playing" && !showEndModal && (
+              <div className="mt-6 flex flex-col items-center gap-3 animate-fadeIn">
                 <button
                   onClick={() => startNextRound()}
-                  className="px-8 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-violet-600/30 hover:brightness-110 active:scale-95 transition-all"
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold text-xs tracking-wide shadow-md shadow-violet-600/20 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
                 >
                   Siguiente Palabra ➔
                 </button>
@@ -1065,9 +917,9 @@ export default function Home() {
           {/* ================================================================= */}
           {/* RIGHT COLUMN: VERTICAL ALPHABET PANEL                             */}
           {/* ================================================================= */}
-          <section className="lg:col-span-3 bg-slate-900/40 border border-slate-900 rounded-2xl p-4 flex flex-col justify-between backdrop-blur-sm">
+          <section className="lg:col-span-3 bg-slate-900/40 border border-slate-900 rounded-2xl p-4 lg:p-3 flex flex-col justify-between backdrop-blur-sm lg:h-full lg:overflow-hidden">
             <div>
-              <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider pb-3 border-b border-slate-800 mb-4 flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider pb-3 border-b border-slate-800 mb-4 lg:mb-2 flex items-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
                 </svg>
@@ -1075,7 +927,7 @@ export default function Home() {
               </h2>
 
               {/* ALPHABET GRID (4 columns) */}
-              <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2 lg:gap-1 xl:gap-1.5 lg:overflow-y-auto pr-1">
                 {ALPHABET.map((letter) => {
                   const status = letterStatuses[letter];
                   let keyClass = "bg-slate-950/60 border-slate-900 hover:border-slate-800 text-slate-200 hover:bg-slate-900";
@@ -1092,7 +944,7 @@ export default function Home() {
                     <button
                       key={letter}
                       onClick={() => status !== "absent" && handleLetterClick(letter)}
-                      className={`h-11 sm:h-12 border rounded-xl flex items-center justify-center font-bold text-sm md:text-base select-none transition-all active:scale-95 ${keyClass}`}
+                      className={`h-11 sm:h-12 lg:h-9 xl:h-11 border rounded-xl flex items-center justify-center font-bold text-sm md:text-base lg:text-xs xl:text-sm select-none transition-all active:scale-95 ${keyClass}`}
                     >
                       {letter}
                     </button>
@@ -1102,12 +954,12 @@ export default function Home() {
             </div>
 
             {/* KEYBOARD ACTION BUTTONS AT THE BOTTOM */}
-            <div className="mt-6 border-t border-slate-800/80 pt-4 flex flex-col gap-2">
+            <div className="mt-6 lg:mt-2 xl:mt-4 border-t border-slate-800/80 pt-4 lg:pt-2 flex flex-col gap-2">
               <div className="grid grid-cols-2 gap-2">
                 {/* Backspace Button */}
                 <button
                   onClick={handleBackspaceClick}
-                  className="h-12 rounded-xl bg-slate-950 border border-slate-900 hover:bg-slate-900 hover:border-slate-800 text-slate-300 font-semibold text-xs flex items-center justify-center gap-1 active:scale-95 transition-all"
+                  className="h-12 lg:h-10 xl:h-12 rounded-xl bg-slate-950 border border-slate-900 hover:bg-slate-900 hover:border-slate-800 text-slate-300 font-semibold text-xs flex items-center justify-center gap-1 active:scale-95 transition-all"
                   title="Borrar última letra"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-slate-400">
@@ -1119,7 +971,7 @@ export default function Home() {
                 {/* Enter Button */}
                 <button
                   onClick={submitGuess}
-                  className="h-12 rounded-xl bg-violet-600 text-white hover:bg-violet-500 font-extrabold text-xs flex items-center justify-center gap-1 active:scale-95 transition-all shadow-md shadow-violet-600/20"
+                  className="h-12 lg:h-10 xl:h-12 rounded-xl bg-violet-600 text-white hover:bg-violet-500 font-extrabold text-xs flex items-center justify-center gap-1 active:scale-95 transition-all shadow-md shadow-violet-600/20"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
@@ -1134,8 +986,8 @@ export default function Home() {
       </main>
 
       {/* FOOTER */}
-      <footer className="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="border-t border-slate-900 bg-slate-950 py-6 lg:py-3 text-center text-xs text-slate-500">
+        <div className="w-full px-4 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>
             Diseñado para clases de Inglés B1. Contiene verbos irregulares y regulares comunes.
           </p>
@@ -1152,6 +1004,291 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {/* FLOATING ACTION BUTTON (SETTINGS) */}
+      <button
+        onClick={() => setShowSettings(!showSettings)}
+        title="Opciones y Configuraciones"
+        className="fixed bottom-6 right-6 z-40 p-4 rounded-full bg-gradient-to-tr from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-600/30 hover:scale-110 hover:shadow-violet-600/40 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+      >
+        <svg xmlns="http://www.w3.org/2050/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="w-6 h-6">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.43l-1.003.828c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.43l1.004-.827c.292-.24.437-.613.43-.991a6.936 6.936 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.645-.869L9.594 3.94Z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+        </svg>
+      </button>
+
+      {/* OPTIONS MODAL */}
+      {showSettings && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn">
+          {/* Modal card */}
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative animate-scaleUp max-h-[90vh] overflow-y-auto">
+            {/* Close Button */}
+            <button
+              onClick={() => setShowSettings(false)}
+              className="absolute top-4 right-4 p-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Cerrar"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            {/* Header & Logo inside modal */}
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-800">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-600/20">
+                <span className="text-xl font-black text-white tracking-tighter">W</span>
+              </div>
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                  Configuraciones <span className="text-xs bg-violet-500/20 text-violet-400 px-2 py-0.5 rounded-full border border-violet-500/30">Word Verbs</span>
+                </h2>
+                <p className="text-xs text-slate-400 font-medium">Configura el juego y controla la pronunciación</p>
+              </div>
+            </div>
+
+            {/* Action buttons section */}
+            <div className="mb-6">
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Acciones Rápidas</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Listen Target Verb */}
+                <button
+                  onClick={() => speakText(targetVerb.word)}
+                  title="Escuchar palabra actual"
+                  className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-350 hover:text-white hover:bg-slate-800 hover:border-slate-700 transition-all font-semibold text-xs active:scale-95 cursor-pointer"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                  </svg>
+                  Escuchar Solución
+                </button>
+
+                {/* Mute toggle */}
+                <button
+                  onClick={() => setSoundEnabled(!soundEnabled)}
+                  className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl border transition-all font-semibold text-xs active:scale-95 cursor-pointer ${
+                    soundEnabled
+                      ? "bg-slate-950 border-slate-800 text-slate-350 hover:bg-slate-850"
+                      : "bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20"
+                  }`}
+                >
+                  {soundEnabled ? (
+                    <>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-emerald-400">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                      </svg>
+                      Sonido: Activo
+                    </>
+                  ) : (
+                    <>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5" />
+                      </svg>
+                      Sonido: Mutado
+                    </>
+                  )}
+                </button>
+
+                {/* Reset scores */}
+                <button
+                  onClick={() => {
+                    handleFullReset();
+                    setShowSettings(false);
+                  }}
+                  className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-red-650/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 hover:text-white transition-all font-semibold text-xs active:scale-95 cursor-pointer"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                  </svg>
+                  Reiniciar Todo
+                </button>
+              </div>
+            </div>
+
+            {/* Settings Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <div>
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-violet-400">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+                  </svg>
+                  Reglas del Juego
+                </h3>
+                
+                <div className="flex flex-col gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-850">
+                  <label className="flex items-center justify-between cursor-pointer select-none">
+                    <div>
+                      <span className="font-semibold text-sm">Validar Diccionario</span>
+                      <p className="text-xs text-slate-400">Solo permitir palabras en inglés válidas</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={validateDictionary}
+                      onChange={(e) => setValidateDictionary(e.target.checked)}
+                      className="w-4 h-4 accent-violet-500 rounded bg-slate-800 border-slate-700 cursor-pointer"
+                    />
+                  </label>
+
+                  <div className="h-px bg-slate-800 my-1" />
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-semibold text-sm">Selector Manual de Verbos</span>
+                      <p className="text-xs text-slate-400">Permite escoger el verbo de la ronda</p>
+                    </div>
+                    <button
+                      onClick={() => setShowVerbSelector(!showVerbSelector)}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors cursor-pointer"
+                    >
+                      {showVerbSelector ? "Ocultar" : "Mostrar"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-violet-400">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.43l-1.003.828c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.43l1.004-.827c.292-.24.437-.613.43-.991a6.936 6.936 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.645-.869L9.594 3.94Z" />
+                  </svg>
+                  Opciones del Sistema
+                </h3>
+
+                <div className="flex flex-col gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-850 text-xs text-slate-400">
+                  <div>
+                    <span className="font-bold text-slate-300">Tip de Aula:</span> Proyecta esta pantalla en el pizarrón. Asigna un estudiante o representante por equipo para digitar los intentos, o escribe con el teclado del computador.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* VERB SELECTOR EXPANDED CONTAINER */}
+            {showVerbSelector && (
+              <div className="mt-4 bg-slate-950 p-4 rounded-xl border border-slate-850">
+                <h4 className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-3">
+                  Selecciona el verbo de la ronda ({VERBS_B1.length} disponibles)
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-48 overflow-y-auto pr-2">
+                  {VERBS_B1.map((v) => (
+                    <button
+                      key={v.word}
+                      onClick={() => {
+                        startNextRound(v);
+                        setShowVerbSelector(false);
+                        setShowSettings(false);
+                      }}
+                      className={`text-xs py-1.5 px-2 rounded-lg border text-center font-bold tracking-wider hover:scale-105 transition-all cursor-pointer ${
+                        targetVerb.word === v.word
+                          ? "bg-violet-600 border-violet-500 text-white font-extrabold"
+                          : "bg-slate-900 border-slate-850 text-slate-300 hover:border-slate-700 hover:text-white"
+                      }`}
+                    >
+                      {v.word}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* GAME OVER / WINNER MODAL */}
+      {showEndModal && gameStatus !== "playing" && (
+        <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-fadeIn">
+          {/* Modal Card */}
+          <div className={`border rounded-3xl max-w-lg w-full p-6 shadow-2xl relative animate-scaleUp text-center overflow-hidden bg-slate-900 ${
+            gameStatus === "won" ? "border-emerald-500/30 ring-2 ring-emerald-500/15" : "border-red-500/30 ring-2 ring-red-500/15"
+          }`}>
+            
+            {/* Background glowing effects based on game status */}
+            <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 rounded-full blur-3xl -z-10 opacity-20 ${
+              gameStatus === "won" ? "bg-emerald-500" : "bg-red-500"
+            }`} />
+
+            {/* Close Button */}
+            <button
+              onClick={() => setShowEndModal(false)}
+              className="absolute top-4 right-4 p-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Cerrar (Inspeccionar tablero)"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            {/* Icon / Emoji header */}
+            <div className="mb-4">
+              {gameStatus === "won" ? (
+                <div className="w-20 h-20 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto text-4xl animate-bounce">
+                  🎉
+                </div>
+              ) : (
+                <div className="w-20 h-20 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto text-4xl">
+                  😢
+                </div>
+              )}
+            </div>
+
+            {/* Title */}
+            <h2 className={`text-2xl font-black tracking-tight mb-2 ${
+              gameStatus === "won" ? "text-emerald-400" : "text-red-400"
+            }`}>
+              {gameStatus === "won" ? "¡ROUND GANADO!" : "FIN DEL JUEGO"}
+            </h2>
+            <p className="text-xs text-slate-400 uppercase tracking-widest font-bold mb-6">
+              {gameStatus === "won" ? "Palabra Descubierta con éxito" : "Se agotaron los 6 intentos"}
+            </p>
+
+            {/* Verb Card Display */}
+            <div className="bg-slate-950/60 border border-slate-850 rounded-2xl p-5 mb-6 text-center">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">La palabra era:</span>
+              <span className="text-3xl font-black tracking-widest text-white block select-all mb-2 uppercase">
+                {targetVerb.word}
+              </span>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-violet-500/10 border border-violet-500/20 text-violet-300 text-xs font-bold mb-3">
+                Significado: {targetVerb.spanish}
+              </div>
+              
+              <div className="h-px bg-slate-850 my-3" />
+
+              <div className="text-left gap-2 flex flex-col">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Definición en Inglés:</span>
+                  <p className="text-xs text-slate-300 italic">{targetVerb.definition}</p>
+                </div>
+                {targetVerb.sentence && (
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Oración de Ejemplo:</span>
+                    <p className="text-xs text-slate-300 italic">&ldquo;{targetVerb.sentence}&rdquo;</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Pronunciation & Next Round Actions */}
+            <div className="flex flex-col gap-3">
+              {/* Listen Pronunciation */}
+              <button
+                onClick={() => speakText(`The answer was ${targetVerb.word}. Definition: ${targetVerb.definition}`)}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-850 transition-all font-semibold text-xs active:scale-95 cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                </svg>
+                Escuchar Pronunciación 🗣️
+              </button>
+
+              <button
+                onClick={() => startNextRound()}
+                className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-violet-600/30 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+              >
+                Siguiente Palabra ➔
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
