@@ -1,0 +1,1157 @@
+"use client";
+
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import confetti from "canvas-confetti";
+import { VERBS_B1, VALID_WORDS, Verb } from "./verbs";
+
+// Team design tokens
+interface Team {
+  id: string;
+  name: string;
+  score: number;
+  colorIndex: number;
+}
+
+// Color schemes for teams
+const TEAM_COLORS = [
+  { name: "Verde", ring: "ring-emerald-500", border: "border-emerald-500/30", text: "text-emerald-400", bg: "bg-emerald-500/10", badge: "bg-emerald-500 text-slate-950", hover: "hover:bg-emerald-500/20" },
+  { name: "Violeta", ring: "ring-violet-500", border: "border-violet-500/30", text: "text-violet-400", bg: "bg-violet-500/10", badge: "bg-violet-500 text-white", hover: "hover:bg-violet-500/20" },
+  { name: "Rosa", ring: "ring-rose-500", border: "border-rose-500/30", text: "text-rose-400", bg: "bg-rose-500/10", badge: "bg-rose-500 text-white", hover: "hover:bg-rose-500/20" },
+  { name: "Ámbar", ring: "ring-amber-500", border: "border-amber-500/30", text: "text-amber-400", bg: "bg-amber-500/10", badge: "bg-amber-500 text-slate-950", hover: "hover:bg-amber-500/20" },
+  { name: "Cian", ring: "ring-cyan-500", border: "border-cyan-500/30", text: "text-cyan-400", bg: "bg-cyan-500/10", badge: "bg-cyan-500 text-slate-950", hover: "hover:bg-cyan-500/20" },
+  { name: "Fucsia", ring: "ring-fuchsia-500", border: "border-fuchsia-500/30", text: "text-fuchsia-400", bg: "bg-fuchsia-500/10", badge: "bg-fuchsia-500 text-white", hover: "hover:bg-fuchsia-500/20" },
+  { name: "Naranja", ring: "ring-orange-500", border: "border-orange-500/30", text: "text-orange-400", bg: "bg-orange-500/10", badge: "bg-orange-500 text-white", hover: "hover:bg-orange-500/20" }
+];
+
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+// Helper to select a random verb ensuring list recycling
+function selectRandomVerb(verbs: Verb[], usedWords: string[]): { nextVerb: Verb; nextUsedWords: string[] } {
+  const remaining = verbs.filter(v => !usedWords.includes(v.word));
+  if (remaining.length === 0) {
+    const idx = Math.floor(Math.random() * verbs.length);
+    const nextVerb = verbs[idx];
+    return { nextVerb, nextUsedWords: [nextVerb.word] };
+  } else {
+    const idx = Math.floor(Math.random() * remaining.length);
+    const nextVerb = remaining[idx];
+    return { nextVerb, nextUsedWords: [...usedWords, nextVerb.word] };
+  }
+}
+
+export default function Home() {
+  // Safe mounting flag to prevent Next.js hydration mismatches
+  const [isMounted, setIsMounted] = useState(false);
+
+  // --- Game Settings & State ---
+  const [teams, setTeams] = useState<Team[]>([
+    { id: "1", name: "Grupo A", score: 0, colorIndex: 1 }, // Violeta
+    { id: "2", name: "Grupo B", score: 0, colorIndex: 3 }, // Ámbar
+  ]);
+  const [activeTeamId, setActiveTeamId] = useState<string>("1");
+  const [targetVerb, setTargetVerb] = useState<Verb>(VERBS_B1[0]);
+  const [guesses, setGuesses] = useState<string[]>([]);
+  const [guessTeams, setGuessTeams] = useState<string[]>([]); // team ID that made each guess
+  const [currentGuess, setCurrentGuess] = useState<string>("");
+  const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
+  const [revealSpanish, setRevealSpanish] = useState<boolean>(false);
+  const [usedWords, setUsedWords] = useState<string[]>([]);
+  
+  // UX settings
+  const [validateDictionary, setValidateDictionary] = useState<boolean>(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [shakeRowIndex, setShakeRowIndex] = useState<number | null>(null);
+  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [showVerbSelector, setShowVerbSelector] = useState<boolean>(false);
+  const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
+  const [editNameValue, setEditNameValue] = useState<string>("");
+
+  // Refs for audio context
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  // Initialize Game on Mount
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsMounted(true);
+
+    // Choose random verb
+    const { nextVerb, nextUsedWords } = selectRandomVerb(VERBS_B1, []);
+    setTargetVerb(nextVerb);
+    setUsedWords(nextUsedWords);
+  }, []);
+
+  // --- Sound Effects Generator (Web Audio API) ---
+  const playSound = useCallback((type: "keypress" | "delete" | "error" | "flip" | "win" | "lose") => {
+    if (!soundEnabled || typeof window === "undefined") return;
+
+    try {
+      if (!audioCtxRef.current) {
+        const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        audioCtxRef.current = new AudioContextClass();
+      }
+      
+      const ctx = audioCtxRef.current;
+      if (ctx.state === "suspended") {
+        ctx.resume();
+      }
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      const now = ctx.currentTime;
+
+      if (type === "keypress") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(600, now);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      } else if (type === "delete") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(350, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === "error") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.linearRampToValueAtTime(100, now + 0.25);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } else if (type === "flip") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(450, now);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } else if (type === "win") {
+        // Triumphant arpeggio
+        const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+        notes.forEach((freq, idx) => {
+          const oscNode = ctx.createOscillator();
+          const gainNode = ctx.createGain();
+          oscNode.connect(gainNode);
+          gainNode.connect(ctx.destination);
+          
+          oscNode.type = "triangle";
+          oscNode.frequency.setValueAtTime(freq, now + idx * 0.1);
+          gainNode.gain.setValueAtTime(0.08, now + idx * 0.1);
+          gainNode.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.2);
+          
+          oscNode.start(now + idx * 0.1);
+          oscNode.stop(now + idx * 0.1 + 0.2);
+        });
+      } else if (type === "lose") {
+        // Descending sad tones
+        const notes = [311.13, 293.66, 277.18, 220.00]; // Eb4, D4, Db4, A3
+        notes.forEach((freq, idx) => {
+          const oscNode = ctx.createOscillator();
+          const gainNode = ctx.createGain();
+          oscNode.connect(gainNode);
+          gainNode.connect(ctx.destination);
+          
+          oscNode.type = "sawtooth";
+          oscNode.frequency.setValueAtTime(freq, now + idx * 0.15);
+          gainNode.gain.setValueAtTime(0.08, now + idx * 0.15);
+          gainNode.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.15 + 0.3);
+          
+          oscNode.start(now + idx * 0.15);
+          oscNode.stop(now + idx * 0.15 + 0.35);
+        });
+      }
+    } catch (e) {
+      console.warn("Failed to generate sound", e);
+    }
+  }, [soundEnabled]);
+
+  // --- Text to Speech Pronunciation ---
+  const speakText = useCallback((text: string) => {
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      alert("Tu navegador no soporta síntesis de voz.");
+      return;
+    }
+    
+    // Resume context if needed
+    if (audioCtxRef.current && audioCtxRef.current.state === "suspended") {
+      audioCtxRef.current.resume();
+    }
+
+    // Cancel active speech
+    window.speechSynthesis.cancel();
+
+    // Replace underlines with "blank" so it reads beautifully
+    const spokenText = text.replace(/_{3,}/g, "blank");
+
+    const utterance = new SpeechSynthesisUtterance(spokenText);
+    utterance.lang = "en-US";
+
+    // Try to find a premium English voice
+    const voices = window.speechSynthesis.getVoices();
+    const voice = voices.find(v => v.lang.startsWith("en-US") && v.name.includes("Google")) ||
+                  voices.find(v => v.lang.startsWith("en-")) ||
+                  voices[0];
+    
+    if (voice) {
+      utterance.voice = voice;
+    }
+
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  // --- Game Mechanics ---
+  
+  // Determine color coding of keyboard keys
+  const getLetterStatuses = useCallback(() => {
+    const statuses: Record<string, "correct" | "present" | "absent"> = {};
+    guesses.forEach((guess) => {
+      for (let i = 0; i < guess.length; i++) {
+        const char = guess[i];
+        if (targetVerb.word[i] === char) {
+          statuses[char] = "correct";
+        } else if (targetVerb.word.includes(char)) {
+          if (statuses[char] !== "correct") {
+            statuses[char] = "present";
+          }
+        } else {
+          if (!statuses[char]) {
+            statuses[char] = "absent";
+          }
+        }
+      }
+    });
+    return statuses;
+  }, [guesses, targetVerb]);
+
+  // Submit current guess
+  const submitGuess = useCallback(() => {
+    if (gameStatus !== "playing") return;
+
+    if (currentGuess.length !== 5) {
+      playSound("error");
+      setErrorMsg("La palabra debe tener exactamente 5 letras");
+      setShakeRowIndex(guesses.length);
+      setTimeout(() => setShakeRowIndex(null), 500);
+      return;
+    }
+
+    const uppercaseGuess = currentGuess.toUpperCase();
+
+    // Dictionary check
+    if (validateDictionary && !VALID_WORDS.has(uppercaseGuess)) {
+      playSound("error");
+      setErrorMsg(`"${uppercaseGuess}" no está en el diccionario de inglés`);
+      setShakeRowIndex(guesses.length);
+      setTimeout(() => setShakeRowIndex(null), 500);
+      return;
+    }
+
+    // Guess is valid! Process it
+    setErrorMsg(null);
+    playSound("flip");
+    
+    const newGuesses = [...guesses, uppercaseGuess];
+    const newGuessTeams = [...guessTeams, activeTeamId];
+    setGuesses(newGuesses);
+    setGuessTeams(newGuessTeams);
+    setCurrentGuess("");
+
+    // Check Win Condition
+    if (uppercaseGuess === targetVerb.word) {
+      setGameStatus("won");
+      playSound("win");
+      // Trigger confetti explosion
+      confetti({
+        particleCount: 150,
+        spread: 80,
+        origin: { y: 0.6 }
+      });
+      // Award score to active team
+      const pointsWon = Math.max(10, 100 - (guesses.length * 15)); // 100, 85, 70, 55, 40, 25 points
+      setTeams(prev => prev.map(t => t.id === activeTeamId ? { ...t, score: t.score + pointsWon } : t));
+      return;
+    }
+
+    // Check Loss Condition
+    if (newGuesses.length === 6) {
+      setGameStatus("lost");
+      playSound("lose");
+      return;
+    }
+
+    // Advance turn to next team
+    if (teams.length > 0) {
+      const currentIndex = teams.findIndex(t => t.id === activeTeamId);
+      const nextIndex = (currentIndex + 1) % teams.length;
+      setActiveTeamId(teams[nextIndex].id);
+    }
+  }, [currentGuess, guesses, guessTeams, activeTeamId, targetVerb, validateDictionary, gameStatus, teams, playSound]);
+
+  // Handle keyboard inputs
+  const handleKeyDown = useCallback((event: KeyboardEvent) => {
+    // Block physical input if user is editing a team name or game ended
+    if (editingTeamId !== null || gameStatus !== "playing") return;
+    
+    // Ignore inputs with modifiers like Ctrl/Cmd
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    if (event.key === "Enter") {
+      submitGuess();
+    } else if (event.key === "Backspace") {
+      playSound("keypress");
+      setCurrentGuess(prev => prev.slice(0, -1));
+    } else if (/^[a-zA-Z]$/.test(event.key)) {
+      if (currentGuess.length < 5) {
+        playSound("keypress");
+        setCurrentGuess(prev => (prev + event.key).toUpperCase());
+      }
+    }
+  }, [currentGuess, editingTeamId, gameStatus, submitGuess, playSound]);
+
+  // Event listener for keyboard
+  useEffect(() => {
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [handleKeyDown]);
+
+  // Click on letter of onscreen keyboard
+  const handleLetterClick = (letter: string) => {
+    if (gameStatus !== "playing") return;
+    if (currentGuess.length < 5) {
+      playSound("keypress");
+      setCurrentGuess(prev => prev + letter);
+    }
+  };
+
+  // Click backspace onscreen
+  const handleBackspaceClick = () => {
+    if (gameStatus !== "playing") return;
+    playSound("keypress");
+    setCurrentGuess(prev => prev.slice(0, -1));
+  };
+
+  // Start next round with a new word
+  const startNextRound = (customVerb?: Verb) => {
+    // Choose next verb
+    let nextVerb = customVerb;
+    let nextUsed = usedWords;
+    
+    if (!nextVerb) {
+      const res = selectRandomVerb(VERBS_B1, usedWords);
+      nextVerb = res.nextVerb;
+      nextUsed = res.nextUsedWords;
+    } else {
+      nextUsed = [...usedWords, nextVerb.word];
+    }
+
+    setUsedWords(nextUsed);
+    setTargetVerb(nextVerb);
+    setGuesses([]);
+    setGuessTeams([]);
+    setCurrentGuess("");
+    setGameStatus("playing");
+    setRevealSpanish(false);
+    setErrorMsg(null);
+  };
+
+  // Reset scores and restart completely
+  const handleFullReset = () => {
+    setTeams(prev => prev.map(t => ({ ...t, score: 0 })));
+    const { nextVerb, nextUsedWords } = selectRandomVerb(VERBS_B1, []);
+    setTargetVerb(nextVerb);
+    setUsedWords(nextUsedWords);
+    setGuesses([]);
+    setGuessTeams([]);
+    setCurrentGuess("");
+    setGameStatus("playing");
+    setRevealSpanish(false);
+    setErrorMsg(null);
+    if (teams.length > 0) setActiveTeamId(teams[0].id);
+    setShowSettings(false);
+  };
+
+  // --- Team Management Actions ---
+  const addTeam = () => {
+    const nextId = (Math.max(0, ...teams.map(t => parseInt(t.id))) + 1).toString();
+    const nextColorIndex = (teams.length) % TEAM_COLORS.length;
+    const newTeam: Team = {
+      id: nextId,
+      name: `Grupo ${String.fromCharCode(65 + teams.length)}`, // Grupo C, D, etc.
+      score: 0,
+      colorIndex: nextColorIndex
+    };
+    setTeams([...teams, newTeam]);
+    
+    // Set active if none
+    if (!activeTeamId) {
+      setActiveTeamId(newTeam.id);
+    }
+  };
+
+  const removeTeam = (id: string) => {
+    if (teams.length <= 1) {
+      alert("Debe haber al menos un grupo participando.");
+      return;
+    }
+    const filtered = teams.filter(t => t.id !== id);
+    setTeams(filtered);
+
+    // Re-assign active turn if the removed team was playing
+    if (activeTeamId === id) {
+      setActiveTeamId(filtered[0].id);
+    }
+  };
+
+  const startEditTeam = (team: Team) => {
+    setEditingTeamId(team.id);
+    setEditNameValue(team.name);
+  };
+
+  const saveTeamName = (id: string) => {
+    if (!editNameValue.trim()) return;
+    setTeams(prev => prev.map(t => t.id === id ? { ...t, name: editNameValue.trim() } : t));
+    setEditingTeamId(null);
+  };
+
+  const adjustScore = (id: string, delta: number) => {
+    setTeams(prev => prev.map(t => t.id === id ? { ...t, score: Math.max(0, t.score + delta) } : t));
+  };
+
+  const skipTurn = () => {
+    if (teams.length <= 1) return;
+    const currentIndex = teams.findIndex(t => t.id === activeTeamId);
+    const nextIndex = (currentIndex + 1) % teams.length;
+    setActiveTeamId(teams[nextIndex].id);
+  };
+
+  // Render check
+  if (!isMounted) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center font-sans">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 border-4 border-violet-500 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-slate-400 text-lg font-medium">Cargando Word Verbs...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Get color properties of active team
+  const activeTeam = teams.find(t => t.id === activeTeamId) || teams[0];
+  const activeColor = TEAM_COLORS[activeTeam?.colorIndex ?? 0];
+  const letterStatuses = getLetterStatuses();
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-violet-600/30">
+      
+      {/* BACKGROUND GLOW ACCENTS */}
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-600/10 rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl -z-10 pointer-events-none" />
+
+      {/* HEADER BAR */}
+      <header className="border-b border-slate-900 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40 px-6 py-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-600/20">
+              <span className="text-xl font-black text-white tracking-tighter">W</span>
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                WORD VERBS <span className="text-xs bg-violet-500/20 text-violet-400 px-2 py-0.5 rounded-full border border-violet-500/30">B1 English</span>
+              </h1>
+              <p className="text-xs text-slate-400 font-medium">Juego de Wordle de Verbos para Grupos</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Pronounce target verb button (for testing / demo or class use) */}
+            <button
+              onClick={() => speakText(targetVerb.word)}
+              title="Escuchar palabra actual (solamente para profesor)"
+              className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+              </svg>
+            </button>
+
+            {/* Sound Mute Toggle */}
+            <button
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              title={soundEnabled ? "Silenciar sonidos" : "Activar sonidos"}
+              className={`p-2.5 rounded-xl border transition-colors ${
+                soundEnabled
+                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
+                  : "bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20"
+              }`}
+            >
+              {soundEnabled ? (
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                </svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5" />
+                </svg>
+              )}
+            </button>
+
+            {/* Quick Reset */}
+            <button
+              onClick={handleFullReset}
+              title="Reiniciar todo el juego y puntajes"
+              className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+            </button>
+
+            {/* Config Toggle */}
+            <button
+              onClick={() => setShowSettings(!showSettings)}
+              className={`p-2.5 rounded-xl border transition-colors ${
+                showSettings 
+                  ? "bg-violet-600 text-white border-violet-500" 
+                  : "bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
+              }`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.43l-1.003.828c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.43l1.004-.827c.292-.24.437-.613.43-.991a6.936 6.936 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.645-.869L9.594 3.94Z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* SETTINGS PANEL (COLLAPSED BY DEFAULT) */}
+      {showSettings && (
+        <div className="bg-slate-900 border-b border-slate-800 px-6 py-6 animate-fadeIn">
+          <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div>
+              <h3 className="text-sm font-bold text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+                </svg>
+                Reglas del Juego
+              </h3>
+              
+              <div className="flex flex-col gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+                <label className="flex items-center justify-between cursor-pointer select-none">
+                  <div>
+                    <span className="font-semibold text-sm">Validar Diccionario</span>
+                    <p className="text-xs text-slate-400">Solo permitir palabras en inglés válidas</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={validateDictionary}
+                    onChange={(e) => setValidateDictionary(e.target.checked)}
+                    className="w-4 h-4 accent-violet-500 rounded bg-slate-800 border-slate-700"
+                  />
+                </label>
+
+                <div className="h-px bg-slate-800 my-1" />
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-semibold text-sm">Selector Manual de Verbos</span>
+                    <p className="text-xs text-slate-400">Permite al profesor escoger el verbo de la ronda</p>
+                  </div>
+                  <button
+                    onClick={() => setShowVerbSelector(!showVerbSelector)}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors"
+                  >
+                    {showVerbSelector ? "Ocultar lista" : "Mostrar lista"}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-bold text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                </svg>
+                Opciones del Sistema
+              </h3>
+
+              <div className="flex flex-col gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-semibold text-sm text-red-400">Limpiar Todo</span>
+                    <p className="text-xs text-slate-400">Restablece todos los datos de juego y marcadores</p>
+                  </div>
+                  <button
+                    onClick={handleFullReset}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 border border-red-500/20 hover:bg-red-500/20 hover:text-white transition-all"
+                  >
+                    Reiniciar Puntajes
+                  </button>
+                </div>
+                
+                <div className="h-px bg-slate-800 my-1" />
+
+                <div className="text-xs text-slate-400">
+                  <span className="font-bold text-slate-300">Tip de Aula:</span> Proyecta esta pantalla en el pizarrón. Asigna un estudiante o representante por equipo para digitar los intentos, o escribe con el teclado del computador.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* VERB SELECTOR EXPANDED CONTAINER */}
+          {showVerbSelector && (
+            <div className="max-w-4xl mx-auto mt-6 bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <h4 className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-3">
+                Selecciona el verbo de la ronda ({VERBS_B1.length} disponibles)
+              </h4>
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2 max-h-48 overflow-y-auto pr-2">
+                {VERBS_B1.map((v) => (
+                  <button
+                    key={v.word}
+                    onClick={() => {
+                      startNextRound(v);
+                      setShowVerbSelector(false);
+                      setShowSettings(false);
+                    }}
+                    className={`text-xs py-1.5 px-2 rounded-lg border text-center font-bold tracking-wider hover:scale-105 transition-all ${
+                      targetVerb.word === v.word
+                        ? "bg-violet-600 border-violet-500 text-white font-extrabold"
+                        : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
+                    }`}
+                  >
+                    {v.word}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CLUE / PISTA BANNER (TOP) */}
+      <section className="bg-slate-950 pt-6 px-4 md:px-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="bg-gradient-to-r from-violet-950/30 via-slate-900/40 to-indigo-950/30 border border-violet-500/20 rounded-2xl p-5 md:p-6 shadow-xl relative overflow-hidden backdrop-blur-sm">
+            {/* GLOW DECORATOR */}
+            <div className="absolute -right-10 -top-10 w-24 h-24 bg-violet-500/20 rounded-full blur-xl pointer-events-none" />
+
+            <div className="flex flex-col gap-4">
+              {/* Category indicator & Spanish clue trigger */}
+              <div className="flex items-center justify-between border-b border-slate-900 pb-3">
+                <span className="text-xs font-bold text-violet-400 tracking-wider uppercase flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse"></span>
+                  Pista de Vocabulario (Verb B1)
+                </span>
+                
+                <button
+                  onClick={() => setRevealSpanish(!revealSpanish)}
+                  className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all ${
+                    revealSpanish
+                      ? "bg-violet-500/20 border-violet-400/40 text-violet-300"
+                      : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {revealSpanish ? "Ocultar Español 👁️" : "Ver en Español 👁️"}
+                </button>
+              </div>
+
+              {/* CLUE PHRASE (SENTENCE WITH A BLANK) */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-slate-400">Completa la frase:</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-lg md:text-xl font-medium text-slate-100 tracking-wide leading-relaxed italic">
+                    &ldquo;{targetVerb.sentence}&rdquo;
+                  </p>
+                  
+                  {/* Pronounce sentence button */}
+                  <button
+                    onClick={() => speakText(targetVerb.sentence)}
+                    title="Escuchar frase en inglés"
+                    className="p-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              {/* DEFINITION (ENGLISH) */}
+              <div className="flex flex-col gap-1.5 mt-2 bg-slate-950/40 p-3 rounded-xl border border-slate-900/60">
+                <span className="text-xs font-semibold text-violet-400">Definición en inglés:</span>
+                <p className="text-sm md:text-base text-slate-300">
+                  {targetVerb.definition}
+                </p>
+              </div>
+
+              {/* SPANISH TRANSLATION (IF TOGGLED) */}
+              {revealSpanish && (
+                <div className="animate-shake flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm px-4 py-3 rounded-xl mt-1">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 flex-shrink-0 text-emerald-400">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.493 3.61 1.09-2.179a1.951 1.951 0 0 0-.083-1.857L5.5 5.5m0 0 2.222-2.222a1.95 1.95 0 0 1 2.828 0l1.09 1.09a1.95 1.95 0 0 1 0 2.828L9.25 9.75M5.5 5.5l5.097 5.097M18.5 18.5l-2.222 2.222a1.95 1.95 0 0 1-2.828 0l-1.09-1.09a1.95 1.95 0 0 1 0-2.828l2.368-2.368M18.5 18.5l-5.097-5.097M18.5 18.5v-3.75m0 3.75h-3.75" />
+                  </svg>
+                  <span>
+                    <strong>Traducción:</strong> {targetVerb.spanish}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* MAIN GAME LAYOUT */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 md:px-6 py-6 flex flex-col justify-between">
+        
+        {/* FEEDBACK ERROR MESSAGE */}
+        {errorMsg && (
+          <div className="max-w-md mx-auto mb-4 bg-red-950/70 border border-red-500/30 text-red-200 px-4 py-2.5 rounded-xl text-center text-xs font-semibold shadow-lg animate-fadeIn flex items-center justify-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-red-400">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+            </svg>
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          
+          {/* ================================================================= */}
+          {/* LEFT COLUMN: GROUPS / TURN LIST                                  */}
+          {/* ================================================================= */}
+          <section className="lg:col-span-3 bg-slate-900/40 border border-slate-900 rounded-2xl p-4 flex flex-col justify-between backdrop-blur-sm">
+            <div>
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
+                  </svg>
+                  Grupos de Juego
+                </h2>
+                
+                <button
+                  onClick={addTeam}
+                  className="p-1 px-2 rounded-lg bg-violet-600/10 border border-violet-500/20 text-violet-400 hover:bg-violet-600 hover:text-white transition-all text-xs font-bold flex items-center gap-1"
+                >
+                  <span>+</span> Añadir
+                </button>
+              </div>
+
+              {/* LIST OF TEAMS */}
+              <div className="flex flex-col gap-3 max-h-[350px] lg:max-h-none overflow-y-auto pr-1">
+                {teams.map((t) => {
+                  const isActive = activeTeamId === t.id;
+                  const color = TEAM_COLORS[t.colorIndex];
+                  const isEditing = editingTeamId === t.id;
+
+                  return (
+                    <div
+                      key={t.id}
+                      onClick={() => !isEditing && setActiveTeamId(t.id)}
+                      className={`relative rounded-xl border p-3 flex items-center justify-between transition-all cursor-pointer group ${
+                        isActive
+                          ? `bg-slate-900 ${color.border} ${color.ring} ring-2 ring-offset-2 ring-offset-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.05)]`
+                          : "bg-slate-950/40 border-slate-900 hover:bg-slate-900/60 hover:border-slate-800"
+                      }`}
+                    >
+                      {/* Active indicator bar */}
+                      {isActive && (
+                        <div className={`absolute top-0 left-0 bottom-0 w-1.5 rounded-l-xl ${color.badge.split(" ")[0]}`} />
+                      )}
+
+                      <div className="flex items-center gap-3 w-full mr-2">
+                        {/* Dot indicator */}
+                        <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 flex items-center justify-center border ${
+                          isActive ? "animate-pulse" : ""
+                        }`} style={{ borderColor: "rgba(255,255,255,0.2)" }}>
+                          <div className={`w-2 h-2 rounded-full ${color.badge.split(" ")[0]}`} />
+                        </div>
+
+                        {/* Team Name / Editor */}
+                        <div className="flex-1 min-w-0">
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              value={editNameValue}
+                              onChange={(e) => setEditNameValue(e.target.value)}
+                              onBlur={() => saveTeamName(t.id)}
+                              onKeyDown={(e) => e.key === "Enter" && saveTeamName(t.id)}
+                              autoFocus
+                              className="w-full bg-slate-950 border border-slate-700 text-sm px-2 py-0.5 rounded font-semibold text-white focus:outline-none focus:border-violet-500"
+                            />
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-sm truncate text-slate-100">
+                                {t.name}
+                              </span>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  startEditTeam(t);
+                                }}
+                                className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-slate-300 transition-opacity"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-3.5 h-3.5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.83 20.013a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                </svg>
+                              </button>
+                            </div>
+                          )}
+                          
+                          {/* Turn text status */}
+                          <p className="text-[10px] text-slate-400 font-medium">
+                            {isActive ? "Turno actual 🎯" : "Esperando..."}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Scoreboard and Actions */}
+                      <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                        {/* Score display */}
+                        <div className="text-right">
+                          <span className={`text-lg font-black tracking-tight ${color.text}`}>
+                            {t.score}
+                          </span>
+                          <span className="text-[9px] block text-slate-500 font-bold uppercase tracking-wider">PTS</span>
+                        </div>
+
+                        {/* Adjust Score buttons (teachers love this) */}
+                        <div className="flex flex-col gap-0.5">
+                          <button
+                            onClick={() => adjustScore(t.id, 10)}
+                            className="p-0.5 rounded bg-slate-900 border border-slate-800 text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors"
+                            title="Aumentar 10 puntos"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-2.5 h-2.5">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7-7H5" />
+                            </svg>
+                          </button>
+                          <button
+                            onClick={() => adjustScore(t.id, -10)}
+                            className="p-0.5 rounded bg-slate-900 border border-slate-800 text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors"
+                            title="Disminuir 10 puntos"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-2.5 h-2.5">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14" />
+                            </svg>
+                          </button>
+                        </div>
+
+                        {/* Delete group (only if groups > 1) */}
+                        {teams.length > 1 && (
+                          <button
+                            onClick={() => removeTeam(t.id)}
+                            className="p-1 rounded-lg hover:bg-red-500/10 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all ml-1"
+                            title="Eliminar grupo"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* QUICK ROUND ACTIONS */}
+            <div className="mt-6 border-t border-slate-800/80 pt-4 flex flex-col gap-2">
+              <button
+                onClick={skipTurn}
+                className="w-full text-xs font-semibold py-2.5 px-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white transition-all flex items-center justify-center gap-2 active:scale-95"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-slate-400">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 8.25V18a2.25 2.25 0 0 0 2.25 2.25h13.5A2.25 2.25 0 0 0 21 18V8.25m-18 0V6a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 6v2.25m-18 0h18M5.25 6h.008v.008H5.25V6ZM7.5 6h.008v.008H7.5V6Zm2.25 0h.008v.008H9.75V6Z" />
+                </svg>
+                Saltar Turno Actual
+              </button>
+              
+              <button
+                onClick={() => startNextRound()}
+                className="w-full text-xs font-bold py-2.5 px-3 rounded-xl bg-violet-600/10 border border-violet-500/20 text-violet-400 hover:bg-violet-600 hover:text-white transition-all flex items-center justify-center gap-2 active:scale-95"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7-7H5" />
+                </svg>
+                Siguiente Palabra (Saltear)
+              </button>
+            </div>
+          </section>
+
+          {/* ================================================================= */}
+          {/* CENTER COLUMN: TURNS & GAME MATRIX                                */}
+          {/* ================================================================= */}
+          <section className="lg:col-span-6 flex flex-col items-center justify-center bg-slate-900/20 border border-slate-900 rounded-2xl p-4 md:p-6 backdrop-blur-sm relative min-h-[450px]">
+            
+            {/* TURN / STATUS BANNER */}
+            <div className="w-full max-w-sm mb-6 text-center">
+              {gameStatus === "playing" ? (
+                <div className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl border ${activeColor.border} ${activeColor.bg} animate-pulse`}>
+                  <div className={`w-2.5 h-2.5 rounded-full ${activeColor.badge.split(" ")[0]} animate-ping`} />
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Turno de:</span>
+                  <span className={`text-sm font-black ${activeColor.text}`}>{activeTeam?.name}</span>
+                </div>
+              ) : gameStatus === "won" ? (
+                <div className="inline-flex flex-col items-center gap-2 px-6 py-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center animate-bounce">
+                  <span className="text-2xl">🎉 ¡EXCELENTE! 🎉</span>
+                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest mt-1">Palabra Descubierta</span>
+                  <p className="text-xs text-slate-400 max-w-xs mt-1">
+                    Correcto: <strong className="text-white tracking-widest text-sm">{targetVerb.word}</strong> ({targetVerb.spanish})
+                  </p>
+                </div>
+              ) : (
+                <div className="inline-flex flex-col items-center gap-2 px-6 py-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-center">
+                  <span className="text-xl font-bold text-red-400">FIN DEL JUEGO 😢</span>
+                  <span className="text-xs text-slate-400">Se agotaron los 6 intentos. La palabra era:</span>
+                  <span className="text-base font-black tracking-widest text-white">{targetVerb.word}</span>
+                  <span className="text-xs text-slate-400 italic">({targetVerb.spanish})</span>
+                </div>
+              )}
+            </div>
+
+            {/* WORDLE MATRIX */}
+            <div className="flex flex-col gap-2 md:gap-3">
+              {[...Array(6)].map((_, rowIndex) => {
+                const isGuessedRow = rowIndex < guesses.length;
+                const isCurrentRow = rowIndex === guesses.length;
+                
+                // Get team for this row if guessed
+                const rowTeamId = isGuessedRow ? guessTeams[rowIndex] : null;
+                const rowTeam = teams.find(t => t.id === rowTeamId);
+                const rowTeamColor = rowTeam ? TEAM_COLORS[rowTeam.colorIndex] : null;
+
+                // Guess content
+                let rowWord = "";
+                if (isGuessedRow) {
+                  rowWord = guesses[rowIndex];
+                } else if (isCurrentRow) {
+                  rowWord = currentGuess.padEnd(5, " ");
+                } else {
+                  rowWord = "     ";
+                }
+
+                // Shake animation on error
+                const isShaking = shakeRowIndex === rowIndex;
+
+                return (
+                  <div key={rowIndex} className="flex items-center gap-2 md:gap-3">
+                    
+                    {/* LEFT BADGE: Indicates which team made this guess */}
+                    <div className="w-16 md:w-20 flex-shrink-0 flex items-center justify-end text-right">
+                      {isGuessedRow && rowTeam && rowTeamColor ? (
+                        <span className={`text-[10px] md:text-xs font-bold px-2 py-1 rounded-lg truncate select-none border ${rowTeamColor.border} ${rowTeamColor.bg} ${rowTeamColor.text}`}>
+                          {rowTeam.name}
+                        </span>
+                      ) : isCurrentRow && gameStatus === "playing" ? (
+                        <span className={`text-[9px] md:text-[10px] font-bold px-1.5 py-0.5 rounded-lg truncate border border-slate-800 text-slate-500 select-none animate-pulse`}>
+                          Escribiendo
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {/* THE 5 LETTER BOXES */}
+                    <div className={`flex gap-1.5 md:gap-2.5 ${isShaking ? "animate-shake" : ""}`}>
+                      {rowWord.split("").map((char, charIndex) => {
+                        let tileClass = "border-slate-800/80 bg-slate-900/35 text-slate-300";
+                        let isAnimated = false;
+                        
+                        // Decide CSS styles based on submission state
+                        if (isGuessedRow) {
+                          isAnimated = true;
+                          const targetWord = targetVerb.word;
+                          
+                          // Run standard Wordle coloring algorithm for each individual letter
+                          const guess = guesses[rowIndex];
+                          
+                          // Let's count letter occurrences in the target word
+                          const targetCounts: Record<string, number> = {};
+                          for (const c of targetWord) {
+                            targetCounts[c] = (targetCounts[c] || 0) + 1;
+                          }
+
+                          // Array to store coloring
+                          const statuses = Array(5).fill("absent");
+
+                          // 1st pass: green (correct)
+                          for (let i = 0; i < 5; i++) {
+                            if (guess[i] === targetWord[i]) {
+                              statuses[i] = "correct";
+                              targetCounts[guess[i]]--;
+                            }
+                          }
+
+                          // 2nd pass: yellow (present)
+                          for (let i = 0; i < 5; i++) {
+                            if (statuses[i] !== "correct") {
+                              const letter = guess[i];
+                              if (targetCounts[letter] && targetCounts[letter] > 0) {
+                                statuses[i] = "present";
+                                targetCounts[letter]--;
+                              }
+                            }
+                          }
+
+                          const finalStatus = statuses[charIndex];
+
+                          if (finalStatus === "correct") {
+                            tileClass = "bg-emerald-600 border-emerald-500 text-white shadow-[0_0_10px_rgba(16,185,129,0.2)]";
+                          } else if (finalStatus === "present") {
+                            tileClass = "bg-amber-500 border-amber-400 text-white shadow-[0_0_10px_rgba(245,158,11,0.2)]";
+                          } else {
+                            tileClass = "bg-slate-800 border-slate-700/60 text-slate-400";
+                          }
+                        } else if (isCurrentRow && char !== " ") {
+                          // Typing state (unsubmitted)
+                          tileClass = "border-slate-500 text-white bg-slate-900 scale-105 transition-transform duration-75 font-black ring-1 ring-violet-500/20";
+                        }
+
+                        return (
+                          <div
+                            key={charIndex}
+                            style={{
+                              animationDelay: isAnimated ? `${charIndex * 150}ms` : "0ms"
+                            }}
+                            className={`w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 border-2 rounded-xl flex items-center justify-center text-xl md:text-2xl font-black uppercase select-none transition-all duration-300 ${tileClass} ${
+                              isAnimated ? "animate-flip" : ""
+                            }`}
+                          >
+                            {char}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* ACTION BANNER (IF GAME OVER) */}
+            {gameStatus !== "playing" && (
+              <div className="mt-8 flex flex-col items-center gap-3 animate-fadeIn">
+                
+                {/* TTS Pronunciation of the solution */}
+                <button
+                  onClick={() => speakText(`The answer was ${targetVerb.word}. Definition: ${targetVerb.definition}`)}
+                  className="flex items-center gap-2 text-xs font-bold py-1.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white transition-all hover:scale-105"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                  </svg>
+                  Escuchar Pronunciación 🗣️
+                </button>
+
+                <button
+                  onClick={() => startNextRound()}
+                  className="px-8 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-violet-600/30 hover:brightness-110 active:scale-95 transition-all"
+                >
+                  Siguiente Palabra ➔
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* ================================================================= */}
+          {/* RIGHT COLUMN: VERTICAL ALPHABET PANEL                             */}
+          {/* ================================================================= */}
+          <section className="lg:col-span-3 bg-slate-900/40 border border-slate-900 rounded-2xl p-4 flex flex-col justify-between backdrop-blur-sm">
+            <div>
+              <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider pb-3 border-b border-slate-800 mb-4 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                </svg>
+                Letras Disponibles
+              </h2>
+
+              {/* ALPHABET GRID (4 columns) */}
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                {ALPHABET.map((letter) => {
+                  const status = letterStatuses[letter];
+                  let keyClass = "bg-slate-950/60 border-slate-900 hover:border-slate-800 text-slate-200 hover:bg-slate-900";
+                  
+                  if (status === "correct") {
+                    keyClass = "bg-emerald-600 border-emerald-500 text-white font-bold";
+                  } else if (status === "present") {
+                    keyClass = "bg-amber-500 border-amber-400 text-white font-bold";
+                  } else if (status === "absent") {
+                    keyClass = "bg-slate-800 border-slate-700/50 text-slate-500 line-through opacity-45 cursor-not-allowed";
+                  }
+
+                  return (
+                    <button
+                      key={letter}
+                      onClick={() => status !== "absent" && handleLetterClick(letter)}
+                      className={`h-11 sm:h-12 border rounded-xl flex items-center justify-center font-bold text-sm md:text-base select-none transition-all active:scale-95 ${keyClass}`}
+                    >
+                      {letter}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* KEYBOARD ACTION BUTTONS AT THE BOTTOM */}
+            <div className="mt-6 border-t border-slate-800/80 pt-4 flex flex-col gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                {/* Backspace Button */}
+                <button
+                  onClick={handleBackspaceClick}
+                  className="h-12 rounded-xl bg-slate-950 border border-slate-900 hover:bg-slate-900 hover:border-slate-800 text-slate-300 font-semibold text-xs flex items-center justify-center gap-1 active:scale-95 transition-all"
+                  title="Borrar última letra"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-slate-400">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9.75 14.25 12m0 0 2.25 2.25M14.25 12l2.25-2.25M14.25 12l-2.25 2.25m-9-6.75h10.5a2.25 2.25 0 0 1 2.25 2.25v6.75a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15.75V9.75a2.25 2.25 0 0 1 2.25-2.25Z" />
+                  </svg>
+                  Borrar
+                </button>
+
+                {/* Enter Button */}
+                <button
+                  onClick={submitGuess}
+                  className="h-12 rounded-xl bg-violet-600 text-white hover:bg-violet-500 font-extrabold text-xs flex items-center justify-center gap-1 active:scale-95 transition-all shadow-md shadow-violet-600/20"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                  </svg>
+                  Enviar
+                </button>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </main>
+
+      {/* FOOTER */}
+      <footer className="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p>
+            Diseñado para clases de Inglés B1. Contiene verbos irregulares y regulares comunes.
+          </p>
+          <div className="flex items-center gap-4">
+            <span className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" /> Letra Correcta
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-amber-500" /> Letra Presente
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-slate-600" /> Letra Ausente
+            </span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
