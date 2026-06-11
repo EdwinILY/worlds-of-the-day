@@ -918,38 +918,181 @@ export default function Home() {
           {/* RIGHT COLUMN: VERTICAL ALPHABET PANEL                             */}
           {/* ================================================================= */}
           <section className="lg:col-span-3 bg-slate-900/40 border border-slate-900 rounded-2xl p-4 lg:p-3 flex flex-col justify-between backdrop-blur-sm lg:h-full lg:overflow-hidden">
-            <div>
-              <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider pb-3 border-b border-slate-800 mb-4 lg:mb-2 flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+            <div className="flex flex-col gap-4 lg:gap-2 xl:gap-4 lg:overflow-hidden lg:flex-1">
+              
+              {/* HANGMAN GRAPHICS */}
+              <div className="w-full bg-slate-950/40 border border-slate-850 rounded-xl p-2 flex flex-col items-center justify-center relative backdrop-blur-sm">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Ahorcado (Errores: {guesses.length}/6)</span>
+                <svg width="200" height="220" viewBox="0 0 200 220" className="w-auto h-36 md:h-44 xl:h-52">
+                  {/* Gallows */}
+                  <line x1="20" y1="200" x2="180" y2="200" stroke="#475569" strokeWidth="6" strokeLinecap="round" /> {/* Base */}
+                  <line x1="60" y1="200" x2="60" y2="20" stroke="#475569" strokeWidth="6" strokeLinecap="round" /> {/* Post */}
+                  <line x1="60" y1="20" x2="135" y2="20" stroke="#475569" strokeWidth="6" strokeLinecap="round" /> {/* Beam */}
+                  <line x1="60" y1="60" x2="100" y2="20" stroke="#475569" strokeWidth="4" strokeLinecap="round" /> {/* Support */}
+                  <line x1="135" y1="20" x2="135" y2="55" stroke="#64748b" strokeWidth="3" strokeLinecap="round" /> {/* Rope */}
+
+                  {/* Dummy parts - styled dynamically */}
+                  {/* Head */}
+                  {guesses.length >= 1 && (
+                    <g>
+                      <circle
+                        cx="135"
+                        cy="75"
+                        r="20"
+                        fill="transparent"
+                        stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                        strokeWidth="4"
+                        className="transition-all duration-300"
+                      />
+                      {/* Face features */}
+                      {gameStatus === "lost" ? (
+                        <>
+                          {/* Eyes: X X */}
+                          <line x1="126" y1="69" x2="132" y2="75" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                          <line x1="132" y1="69" x2="126" y2="75" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                          <line x1="138" y1="69" x2="144" y2="75" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                          <line x1="144" y1="69" x2="138" y2="75" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                          {/* Sad Mouth */}
+                          <path d="M 127 88 Q 135 80 143 88" fill="transparent" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                        </>
+                      ) : gameStatus === "won" ? (
+                        <>
+                          {/* Smiley eyes */}
+                          <circle cx="128" cy="71" r="2" fill="#10b981" />
+                          <circle cx="142" cy="71" r="2" fill="#10b981" />
+                          {/* Happy Mouth */}
+                          <path d="M 127 82 Q 135 90 143 82" fill="transparent" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" />
+                        </>
+                      ) : (
+                        <>
+                          {/* Normal eyes */}
+                          <circle cx="128" cy="71" r="1.8" fill="#a78bfa" />
+                          <circle cx="142" cy="71" r="1.8" fill="#a78bfa" />
+                          {/* Neutral Mouth */}
+                          <line x1="129" y1="82" x2="141" y2="82" stroke="#a78bfa" strokeWidth="2.5" strokeLinecap="round" />
+                        </>
+                      )}
+                    </g>
+                  )}
+
+                  {/* Body */}
+                  {guesses.length >= 2 && (
+                    <line
+                      x1="135"
+                      y1="95"
+                      x2="135"
+                      y2="145"
+                      stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      className="transition-all duration-300"
+                    />
+                  )}
+
+                  {/* Left Arm */}
+                  {guesses.length >= 3 && (
+                    <line
+                      x1="135"
+                      y1="105"
+                      x2="105"
+                      y2="125"
+                      stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      className="transition-all duration-300"
+                    />
+                  )}
+
+                  {/* Right Arm */}
+                  {guesses.length >= 4 && (
+                    <line
+                      x1="135"
+                      y1="105"
+                      x2="165"
+                      y2="125"
+                      stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      className="transition-all duration-300"
+                    />
+                  )}
+
+                  {/* Left Leg */}
+                  {guesses.length >= 5 && (
+                    <line
+                      x1="135"
+                      y1="145"
+                      x2="110"
+                      y2="185"
+                      stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      className="transition-all duration-300"
+                    />
+                  )}
+
+                  {/* Right Leg */}
+                  {guesses.length >= 6 && (
+                    <line
+                      x1="135"
+                      y1="145"
+                      x2="160"
+                      y2="185"
+                      stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      className="transition-all duration-300"
+                    />
+                  )}
                 </svg>
-                Letras Disponibles
-              </h2>
 
-              {/* ALPHABET GRID (4 columns) */}
-              <div className="grid grid-cols-4 gap-1.5 sm:gap-2 lg:gap-1 xl:gap-1.5 lg:overflow-y-auto pr-1">
-                {ALPHABET.map((letter) => {
-                  const status = letterStatuses[letter];
-                  let keyClass = "bg-slate-950/60 border-slate-900 hover:border-slate-800 text-slate-200 hover:bg-slate-900";
-                  
-                  if (status === "correct") {
-                    keyClass = "bg-emerald-600 border-emerald-500 text-white font-bold";
-                  } else if (status === "present") {
-                    keyClass = "bg-amber-500 border-amber-400 text-white font-bold";
-                  } else if (status === "absent") {
-                    keyClass = "bg-slate-800 border-slate-700/50 text-slate-500 line-through opacity-45 cursor-not-allowed";
-                  }
+                {/* Status Badge Overlay */}
+                {gameStatus === "won" && (
+                  <span className="absolute bottom-1 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 uppercase tracking-widest animate-pulse">
+                    ¡Salvado!
+                  </span>
+                )}
+                {gameStatus === "lost" && (
+                  <span className="absolute bottom-1 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/30 text-red-400 uppercase tracking-widest animate-pulse">
+                    Ahorcado
+                  </span>
+                )}
+              </div>
 
-                  return (
-                    <button
-                      key={letter}
-                      onClick={() => status !== "absent" && handleLetterClick(letter)}
-                      className={`h-11 sm:h-12 lg:h-9 xl:h-11 border rounded-xl flex items-center justify-center font-bold text-sm md:text-base lg:text-xs xl:text-sm select-none transition-all active:scale-95 ${keyClass}`}
-                    >
-                      {letter}
-                    </button>
-                  );
-                })}
+              {/* ALPHABET GRID CONTAINER */}
+              <div className="flex-grow flex flex-col lg:overflow-hidden">
+                <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider pb-2 border-b border-slate-800 mb-2.5 flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-violet-400">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                  </svg>
+                  Letras Disponibles
+                </h2>
+
+                {/* ALPHABET GRID (4 columns) */}
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2 lg:gap-1 xl:gap-1.5 lg:overflow-y-auto pr-1">
+                  {ALPHABET.map((letter) => {
+                    const status = letterStatuses[letter];
+                    let keyClass = "bg-slate-950/60 border-slate-900 hover:border-slate-800 text-slate-200 hover:bg-slate-900";
+                    
+                    if (status === "correct") {
+                      keyClass = "bg-emerald-600 border-emerald-500 text-white font-bold";
+                    } else if (status === "present") {
+                      keyClass = "bg-amber-500 border-amber-400 text-white font-bold";
+                    } else if (status === "absent") {
+                      keyClass = "bg-slate-800 border-slate-700/50 text-slate-500 line-through opacity-45 cursor-not-allowed";
+                    }
+
+                    return (
+                      <button
+                        key={letter}
+                        onClick={() => status !== "absent" && handleLetterClick(letter)}
+                        className={`h-11 sm:h-12 lg:h-9 xl:h-11 border rounded-xl flex items-center justify-center font-bold text-sm md:text-base lg:text-xs xl:text-sm select-none transition-all active:scale-95 ${keyClass}`}
+                      >
+                        {letter}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -987,10 +1130,27 @@ export default function Home() {
 
       {/* FOOTER */}
       <footer className="border-t border-slate-900 bg-slate-950 py-6 lg:py-3 text-center text-xs text-slate-500">
-        <div className="w-full px-4 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>
-            Diseñado para clases de Inglés B1. Contiene verbos irregulares y regulares comunes.
-          </p>
+        <div className="w-full px-4 md:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
+            <p>
+              Diseñado para clases de Inglés B1. Contiene verbos irregulares y regulares comunes.
+            </p>
+            <span className="hidden sm:inline text-slate-800">|</span>
+            <p className="flex items-center gap-1.5 justify-center">
+              <span>Creado por</span>
+              <a
+                href="https://github.com/EdwinILY"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-violet-400 hover:text-violet-300 hover:underline transition-colors flex items-center gap-1 bg-slate-900/50 px-2 py-0.5 rounded border border-slate-800/50"
+              >
+                EdwinILY
+                <svg className="w-3.5 h-3.5 fill-current inline-block" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.409.678 1.217.678 2.453 0 1.772-.015 3.197-.015 3.633 0 .27.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+                </svg>
+              </a>
+            </p>
+          </div>
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500" /> Letra Correcta
@@ -1217,17 +1377,118 @@ export default function Home() {
               </svg>
             </button>
 
-            {/* Icon / Emoji header */}
-            <div className="mb-4">
-              {gameStatus === "won" ? (
-                <div className="w-20 h-20 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto text-4xl animate-bounce">
-                  🎉
-                </div>
-              ) : (
-                <div className="w-20 h-20 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto text-4xl">
-                  😢
-                </div>
-              )}
+            {/* Hangman Graphic Result */}
+            <div className="mb-4 bg-slate-950/30 border border-slate-850 rounded-2xl p-3 inline-flex items-center justify-center relative backdrop-blur-sm mx-auto shadow-md">
+              <svg width="200" height="220" viewBox="0 0 200 220" className="w-auto h-28 md:h-32">
+                {/* Gallows */}
+                <line x1="20" y1="200" x2="180" y2="200" stroke="#475569" strokeWidth="6" strokeLinecap="round" /> {/* Base */}
+                <line x1="60" y1="200" x2="60" y2="20" stroke="#475569" strokeWidth="6" strokeLinecap="round" /> {/* Post */}
+                <line x1="60" y1="20" x2="135" y2="20" stroke="#475569" strokeWidth="6" strokeLinecap="round" /> {/* Beam */}
+                <line x1="60" y1="60" x2="100" y2="20" stroke="#475569" strokeWidth="4" strokeLinecap="round" /> {/* Support */}
+                <line x1="135" y1="20" x2="135" y2="55" stroke="#64748b" strokeWidth="3" strokeLinecap="round" /> {/* Rope */}
+
+                {/* Dummy parts - styled dynamically */}
+                {/* Head */}
+                {guesses.length >= 1 && (
+                  <g>
+                    <circle
+                      cx="135"
+                      cy="75"
+                      r="20"
+                      fill="transparent"
+                      stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                      strokeWidth="4"
+                    />
+                    {/* Face features */}
+                    {gameStatus === "lost" ? (
+                      <>
+                        <line x1="126" y1="69" x2="132" y2="75" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                        <line x1="132" y1="69" x2="126" y2="75" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                        <line x1="138" y1="69" x2="144" y2="75" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                        <line x1="144" y1="69" x2="138" y2="75" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                        <path d="M 127 88 Q 135 80 143 88" fill="transparent" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+                      </>
+                    ) : gameStatus === "won" ? (
+                      <>
+                        <circle cx="128" cy="71" r="2" fill="#10b981" />
+                        <circle cx="142" cy="71" r="2" fill="#10b981" />
+                        <path d="M 127 82 Q 135 90 143 82" fill="transparent" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" />
+                      </>
+                    ) : (
+                      <>
+                        <circle cx="128" cy="71" r="1.8" fill="#a78bfa" />
+                        <circle cx="142" cy="71" r="1.8" fill="#a78bfa" />
+                        <line x1="129" y1="82" x2="141" y2="82" stroke="#a78bfa" strokeWidth="2.5" strokeLinecap="round" />
+                      </>
+                    )}
+                  </g>
+                )}
+
+                {/* Body */}
+                {guesses.length >= 2 && (
+                  <line
+                    x1="135"
+                    y1="95"
+                    x2="135"
+                    y2="145"
+                    stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {/* Left Arm */}
+                {guesses.length >= 3 && (
+                  <line
+                    x1="135"
+                    y1="105"
+                    x2="105"
+                    y2="125"
+                    stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {/* Right Arm */}
+                {guesses.length >= 4 && (
+                  <line
+                    x1="135"
+                    y1="105"
+                    x2="165"
+                    y2="125"
+                    stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {/* Left Leg */}
+                {guesses.length >= 5 && (
+                  <line
+                    x1="135"
+                    y1="145"
+                    x2="110"
+                    y2="185"
+                    stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {/* Right Leg */}
+                {guesses.length >= 6 && (
+                  <line
+                    x1="135"
+                    y1="145"
+                    x2="160"
+                    y2="185"
+                    stroke={gameStatus === "won" ? "#10b981" : gameStatus === "lost" ? "#ef4444" : "#a78bfa"}
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                )}
+              </svg>
             </div>
 
             {/* Title */}
